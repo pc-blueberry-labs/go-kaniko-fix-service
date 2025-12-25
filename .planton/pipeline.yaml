@@ -1,0 +1,52 @@
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: go-kaniko-fix-service
+spec:
+  params:
+    - name: git-url
+      type: string
+    - name: git-revision
+      type: string
+      default: main
+    - name: image-name
+      type: string
+    - name: image-tag
+      type: string
+      default: latest
+  workspaces:
+    - name: source
+    - name: package-credentials
+  tasks:
+    - name: git-checkout
+      taskRef:
+        resolver: git
+        params:
+          - name: url
+            value: https://github.com/plantoncloud/tekton-hub
+          - name: revision
+            value: main
+          - name: pathInRepo
+            value: tasks/git-clone.yaml
+      params:
+        - name: url
+          value: $(params.git-url)
+        - name: revision
+          value: $(params.git-revision)
+      workspaces:
+        - name: output
+          workspace: source
+    - name: build-image
+      taskRef:
+        name: kaniko
+        kind: Task
+      params:
+        - name: IMAGE
+          value: $(params.image-name):$(params.image-tag)
+      workspaces:
+        - name: source
+          workspace: source
+        - name: dockerconfig
+          workspace: package-credentials
+      runAfter:
+        - git-checkout
